@@ -1,0 +1,39 @@
+name: Bundle & Release Skills
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "skills/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bundle each skill folder into a standalone zip
+        run: |
+          mkdir -p dist
+          for dir in skills/*/; do
+            name="$(basename "$dir")"
+            (cd skills && zip -r "../dist/${name}.zip" "$name" -x "*.DS_Store" "*__pycache__/*")
+          done
+          ls -lh dist/
+
+      - name: Update rolling latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest dist/*.zip --clobber
+          else
+            gh release create latest dist/*.zip \
+              --title "Shared Agent Skills (Latest)" \
+              --notes "Auto-bundled standalone skill zips from \`skills/*/\`. Download any \`<skill>.zip\`, unzip it, and place the folder in your agent's skills directory." \
+              --latest
+          fi
